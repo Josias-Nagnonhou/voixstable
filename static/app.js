@@ -606,7 +606,7 @@ $("#btnGenerate").onclick = async () => {
       chunks: prep.chunks, voice: voicePayload(v), ref: v.ref || {}, threshold: +$("#threshold").value,
       asr: $("#optAsr").checked, dictionary: S.dictionary, pause_mode: pauseMode(v), ...englishOpts(),
       title: fileTitle(script.value), voice_name: v.name,
-      max_retries: +$("#retries").value, review: $("#optReview").checked } });
+      max_retries: 2, retry_budget: +$("#retryBudget").value, review: $("#optReview").checked } });
     v.lastUsed = Date.now(); v.usedOnce = true; S.lastJob = r.id;
     S.history = [{ id: r.id, title: fileTitle(script.value), voice: v.name, at: Date.now(), downloaded: false }, ...(S.history || [])].slice(0, 60);
     save(); renderVoices(); renderHistory();
@@ -816,6 +816,8 @@ function renderJob(j) {
   if (j.status === "a_valider") $("#reviewInfo").textContent = j.a_verifier
     ? `${j.a_verifier} partie${j.a_verifier > 1 ? "s" : ""} à écouter en priorité (en orange). Refais-les si besoin, puis assemble.`
     : "Toutes les parties ont passé le contrôle. Écoute-les si tu veux, puis assemble.";
+  if (j.status === "a_valider" && j.retry_skipped) $("#reviewInfo").textContent +=
+    ` Budget de correction atteint : ${j.retry_skipped} partie(s) non refaite(s) automatiquement pour protéger ton crédit. Une note basse ne veut pas toujours dire que c'est mauvais : écoute avant de refaire.`;
   if (j.final) {
     $("#finalBox").hidden = false;
     const fa = $("#finalAudio");

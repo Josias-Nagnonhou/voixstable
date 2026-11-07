@@ -415,6 +415,10 @@ class Job:
         self.ref = b.get("ref") or {}
         self.threshold = int(b.get("threshold", 62))
         self.max_retries = int(b.get("max_retries", 2))
+        # plafond des corrections automatiques, en part du script (0.10 = +10 % de caractères au plus)
+        self.retry_budget = max(0.0, min(1.0, float(b.get("retry_budget", 0.10))))
+        self.retry_chars = 0
+        self.retry_skipped = 0
         self.workers = max(1, min(4, int(b.get("workers", 3))))
         self.normalization = b.get("normalization")
         self.model = self.voice.get("model", "speech-2.8-hd")
@@ -571,9 +575,19 @@ class Job:
                 self.pick_best(i)
 
             # régénération automatique des morceaux douteux
+            total_chars = sum(c["chars"] for c in self.chunks) or 1
+            budget = int(total_chars * self.retry_budget)
             for round_ in range(self.max_retries):
                 bad = [i for i, c in enumerate(self.chunks)
                        if c["attempts"] and c["score"] is not None and c["score"] < self.threshold]
+                bad.sort(key=lambda i: self.chunks[i]["score"])   # les pires d'abord
+                keep = []
+                for i in bad:
+                    if self.retry_chars + self.chunks[i]["chars"] <= budget:
+                        self.retry_chars += self.chunks[i]["chars"]
+                        keep.append(i)
+                self.retry_skipped = len(bad) - len(keep)
+                bad = keep
                 if not bad or self.cancel:
                     break
                 self.phase = f"Correction automatique ({len(bad)} morceau(x), passage {round_ + 1})"
@@ -689,6 +703,8 @@ class Job:
             "a_verifier": sum(1 for c in self.chunks if c["status"] == "a_verifier"),
             "regenerations": sum(max(0, len(c["attempts"]) - 1) for c in self.chunks),
             "cost": cost(self.chars_billed, self.model, self.asr_seconds),
+            "retry_chars": self.retry_chars, "retry_budget": self.retry_budget,
+            "retry_skipped": self.retry_skipped,
             "asr": self.asr, "asr_note": self.asr_note, "pauses_voix": self.natural,
             "drive_id": self.drive_id, "drive_status": self.drive_status, "downloaded": self.downloaded,
             "final": f"/api/jobs/{self.id}/final.mp3" if self.final else None,

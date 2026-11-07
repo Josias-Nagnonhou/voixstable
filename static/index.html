@@ -84,12 +84,12 @@
                 <option value="62" selected>Normale</option>
                 <option value="74">Stricte</option>
               </select></label>
-            <label class="field"><span>Corrections auto</span>
-              <select id="retries">
-                <option value="0">Aucune</option>
-                <option value="1">1 par morceau</option>
-                <option value="2" selected>2 par morceau</option>
-                <option value="3">3 par morceau</option>
+            <label class="field"><span>Budget des corrections auto</span>
+              <select id="retryBudget">
+                <option value="0">Aucune : j'écoute et je décide</option>
+                <option value="0.1" selected>Économe : +10 % de crédit au plus</option>
+                <option value="0.25">Normal : +25 % au plus</option>
+                <option value="0.6">Large : +60 % au plus</option>
               </select></label>
           </div>
           <label class="field" style="margin-bottom:10px"><span>Toujours lire en anglais (séparés par des virgules)</span>
