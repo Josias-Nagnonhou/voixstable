@@ -141,16 +141,6 @@
       <div><b id="stRegen">0</b><span>corrigés auto</span></div>
       <div><b id="stCost">0</b><span>FCFA dépensés</span></div>
     </div>
-    <div id="reviewBox" class="review" hidden>
-      <div>
-        <h3>Écoute avant d'assembler</h3>
-        <p class="muted small" id="reviewInfo" style="margin:0"></p>
-      </div>
-      <div class="final-actions">
-        <button class="btn ghost" id="btnPlayAllParts">Tout écouter d'affilée</button>
-        <button class="btn primary" id="btnAssemble">Assembler la voix off</button>
-      </div>
-    </div>
     <div id="finalBox" class="final" hidden>
       <div>
         <h3>Ta voix off est prête</h3>
@@ -166,6 +156,25 @@
       <label><input type="checkbox" id="onlyCheck"> Afficher seulement les morceaux à écouter</label>
     </div>
     <div id="chunkList" class="chunk-list"></div>
+    <div id="reviewBox" class="review dock" hidden>
+      <div>
+        <h3>Écoute avant d'assembler</h3>
+        <p class="muted small" id="reviewInfo" style="margin:0"></p>
+      </div>
+      <div class="final-actions">
+        <button class="btn ghost" id="btnPlayAllParts">Tout écouter d'affilée</button>
+        <button class="btn primary" id="btnAssemble">Assembler la voix off</button>
+      </div>
+    </div>
+    <div id="fixBar" class="review dock" hidden>
+      <div>
+        <h3>Tu as corrigé des parties</h3>
+        <p class="muted small" style="margin:0">Réassemble pour mettre la voix off à jour avec tes corrections.</p>
+      </div>
+      <div class="final-actions">
+        <button class="btn primary" id="btnReassemble2">Réassembler et voir le résultat</button>
+      </div>
+    </div>
   </div>
 
 </section>

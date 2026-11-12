@@ -829,6 +829,7 @@ function renderJob(j) {
     $("#btnDownload").classList.toggle("done", !!(h && h.downloaded));
     $("#btnDownload").textContent = h && h.downloaded ? "Déjà téléchargée · retélécharger" : "Télécharger le MP3";
     $("#driveNote").textContent = { envoi: "Envoi dans ton Google Drive…", ok: "Rangée dans ton Google Drive (dossier VoixStable).", erreur: "L'envoi dans le Drive a échoué. Télécharge-la avant 24 h." }[j.drive_status] || "";
+    $("#fixBar").hidden = !outdated || j.status === "a_valider";
     $("#btnReassemble").classList.toggle("primary", outdated);
     $("#btnReassemble").textContent = outdated ? "Réassembler avec tes corrections" : "Réassembler";
   }
@@ -969,6 +970,13 @@ $("#btnReassemble").onclick = async () => {
   try { const r = await api(`/api/jobs/${JOB.id}/assemble`, { method: "POST" }); JOB = r; JOB._ver = Date.now(); outdated = false; renderJob(r); toast("Voix off mise à jour."); }
   catch (e) { toast(e.message, true); }
   finally { $("#btnReassemble").disabled = false; }
+};
+$("#btnReassemble2").onclick = async () => {
+  const b = $("#btnReassemble2"); b.disabled = true; b.textContent = "Assemblage…";
+  await $("#btnReassemble").onclick();
+  b.disabled = false; b.textContent = "Réassembler et voir le résultat";
+  $("#fixBar").hidden = true;
+  $("#finalBox").scrollIntoView({ behavior: "smooth", block: "center" });
 };
 $("#btnCancel").onclick = async () => { if (JOB) { await api(`/api/jobs/${JOB.id}/cancel`, { method: "POST" }).catch(() => {}); toast("Arrêt demandé."); } };
 $("#onlyCheck").addEventListener("change", () => JOB && (chunkEls.forEach(el => (el.dataset.sig = "")), renderJob(JOB)));
