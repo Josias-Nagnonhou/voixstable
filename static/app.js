@@ -16,8 +16,78 @@ let S = { apiKey: "", base: "https://api.minimax.io", voices: [], dictionary: []
 function load() {
   try { const raw = localStorage.getItem(STORE); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) { /* stockage indisponible */ }
 }
+let SYNC_READY = false, syncT = null;
 function save() {
+  if (SYNC_READY) S._updated = Date.now();
   try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignore */ }
+  if (SYNC_READY) { clearTimeout(syncT); syncT = setTimeout(syncPush, 1500); }
+}
+
+/* ---------------- Synchronisation entre appareils ---------------- */
+const isDefaultName = v => !v.name || v.name === v.id || /^Voix du site n°/.test(v.name);
+function hasData(d) { return !!d && ((d.voices || []).length || (d.dictionary || []).length || d.apiKey || (d.history || []).length); }
+function mergeState(a, b) {            // a = le plus récent, b = l'autre : on additionne, on ne perd rien
+  const out = Object.assign({}, b, a);
+  const vm = new Map((b.voices || []).map(v => [v.id, v]));
+  (a.voices || []).forEach(v => {
+    const o = vm.get(v.id);
+    const m = Object.assign({}, o || {}, v);
+    if (o && isDefaultName(v) && !isDefaultName(o)) m.name = o.name;
+    vm.set(v.id, m);
+  });
+  out.voices = [...vm.values()];
+  const dm = new Map((b.dictionary || []).map(d => [String(d.mot).toLowerCase(), d]));
+  (a.dictionary || []).forEach(d => dm.set(String(d.mot).toLowerCase(), d));
+  out.dictionary = [...dm.values()];
+  const hm = new Map((b.history || []).map(h => [h.id, h]));
+  (a.history || []).forEach(h => hm.set(h.id, Object.assign({}, hm.get(h.id) || {}, h, { downloaded: !!(h.downloaded || (hm.get(h.id) || {}).downloaded) })));
+  out.history = [...hm.values()].sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 60);
+  ["apiKey", "enWords", "base"].forEach(k => { if (!a[k] && b[k]) out[k] = b[k]; });
+  out._updated = Math.max(a._updated || 0, b._updated || 0);
+  return out;
+}
+async function syncPush() {
+  try {
+    const r = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: S, updated: S._updated || Date.now() }) });
+    const j = await r.json().catch(() => ({}));
+    setSyncStatus(r.ok ? j.storage : "erreur");
+  } catch (e) { setSyncStatus("erreur"); }
+}
+function setSyncStatus(st) {
+  const el = document.getElementById("syncStatus"); if (!el) return;
+  el.textContent = {
+    disque: "✓ Synchronisation active : tes voix et réglages sont gardés sur le serveur. Ouvre le site sur n'importe quel appareil, tout sera là.",
+    drive: "✓ Synchronisation active (Google Drive) : ouvre le site sur n'importe quel appareil, tout sera là.",
+    memoire: "⚠ Synchronisation provisoire : le stockage permanent n'est pas encore activé sur le serveur.",
+    erreur: "⚠ Synchronisation momentanément impossible. Tes réglages restent dans ce navigateur."
+  }[st] || "";
+  el.className = "small " + (st === "disque" || st === "drive" ? "ok-text" : "muted");
+}
+async function syncPull() {
+  let srv;
+  try { const r = await fetch("/api/settings"); if (!r.ok) throw 0; srv = await r.json(); }
+  catch (e) { setSyncStatus("erreur"); SYNC_READY = true; return; }
+  setSyncStatus(srv.storage);
+  const server = srv.data;
+  const local = JSON.parse(JSON.stringify(S));
+  let merged;
+  if (hasData(server) && hasData(local)) {
+    merged = (srv.updated || 0) > (local._updated || 0) ? mergeState(server, local) : mergeState(local, server);
+  } else if (hasData(server)) merged = Object.assign({}, S, server);
+  else merged = local;
+  merged._updated = Math.max(merged._updated || 0, srv.updated || 0) || Date.now();
+  const changed = JSON.stringify(merged) !== JSON.stringify(local);
+  S = merged;
+  try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignore */ }
+  if (hasData(S) && JSON.stringify(server) !== JSON.stringify(S)) await syncPush();
+  SYNC_READY = true;
+  let reloaded = false;
+  try { reloaded = sessionStorage.getItem("vs_sync_reload") === "1"; } catch (e) { /* ignore */ }
+  if (changed && !reloaded) {
+    try { sessionStorage.setItem("vs_sync_reload", "1"); } catch (e) { /* ignore */ }
+    location.reload();
+  } else { try { sessionStorage.removeItem("vs_sync_reload"); } catch (e) { /* ignore */ } }
 }
 
 function toast(msg, bad = false, ms = 3800) {
@@ -1094,7 +1164,7 @@ $("#btnSaveKey").onclick = async () => {
   catch (e) { st.textContent = "✗ " + e.message; st.className = "status bad"; }
 };
 $("#btnExport").onclick = () => {
-  const data = { ...S }; delete data.apiKey; delete data.ytCookies; delete data.lastJob; delete data.script;
+  const data = { ...S }; delete data.apiKey; delete data.ytCookies; delete data._updated; delete data.lastJob; delete data.script;
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = `voixstable-reglages-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -1135,6 +1205,7 @@ $("#modelSelect").value = S.model || "speech-2.8-hd"; syncModelSeg();
 banners(); renderVoiceSelect(); renderVoices(); renderDico(); updateEstimate(); renderHistory(); renderBalance();
 $("#enWords").value = S.enWords || "";
 if (S.lastJob) startPolling(S.lastJob, false);
+syncPull();
 if (location.hash === "#historique") { showTab("historique"); history.replaceState(null, "", location.pathname); }
 const old = S.voices.filter(v => !wasUsed(v) && daysSince(v.created) >= 4);
 if (old.length) setTimeout(() => toast(`Attention : ${old.map(v => v.name).join(", ")} n'a jamais été utilisée. Fais-lui lire une phrase avant 7 jours après le clonage, sinon MiniMax la supprime.`, true, 9000), 800);

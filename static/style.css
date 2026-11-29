@@ -422,3 +422,4 @@ mark.en { background: color-mix(in srgb, var(--v2) 22%, transparent); color: inh
   background: linear-gradient(110deg, color-mix(in srgb, var(--v2) 12%, var(--bg)), color-mix(in srgb, var(--v1) 10%, var(--bg)));
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 @media (max-width: 760px) { .review.dock { padding: 12px 14px; gap: 10px; } .review.dock h3 { font-size: 1rem; } .review.dock .muted { display: none; } .review.dock .final-actions { width: 100%; } .review.dock .final-actions .btn { flex: 1; } }
+.ok-text { color: var(--ok, #12a150); font-weight: 600; }

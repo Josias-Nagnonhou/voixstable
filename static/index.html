@@ -489,7 +489,9 @@
 
   <div class="card">
     <h2>Sauvegarde</h2>
-    <p class="muted">Tes voix, réglages et dictionnaire sont gardés dans ce navigateur. Pour les retrouver sur un autre appareil (téléphone, autre PC), exporte-les puis importe le fichier là-bas.</p>
+    <p class="muted">Tes voix, leurs noms, tes réglages, ton dictionnaire, ta clé API et ton historique sont synchronisés automatiquement : sur un autre PC ou ton téléphone, ouvre simplement le site avec ton mot de passe, tout réapparaît.</p>
+    <p id="syncStatus" class="small muted">Vérification de la synchronisation…</p>
+    <p class="muted small">Tu peux aussi garder une copie de secours dans un fichier :</p>
     <div class="actions">
       <button class="btn ghost" id="btnExport">Exporter mes réglages</button>
       <label class="btn ghost">Importer<input type="file" id="importFile" accept=".json" hidden></label>

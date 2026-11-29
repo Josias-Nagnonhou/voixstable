@@ -975,6 +975,29 @@ async def drive_settings(request: Request):
     return {"ok": True, "cleanup_days": days, "removed": n}
 
 
+@app.get("/api/settings")
+async def get_settings():
+    import sync
+    doc = await run_blocking(sync.read)
+    return {"storage": sync.storage(), "data": (doc or {}).get("data"), "updated": (doc or {}).get("updated", 0)}
+
+
+@app.put("/api/settings")
+async def put_settings(request: Request):
+    import sync
+    b = await request.json()
+    if not isinstance(b.get("data"), dict):
+        raise HTTPException(400, "Réglages invalides.")
+    try:
+        updated = await run_blocking(sync.write, b["data"], b.get("updated"))
+    except ValueError as e:
+        raise HTTPException(413, str(e))
+    except Exception as e:
+        log.warning("Synchronisation des réglages : %s", e)
+        raise HTTPException(502, "Synchronisation impossible pour le moment.")
+    return {"ok": True, "storage": sync.storage(), "updated": updated}
+
+
 @app.get("/api/health")
 def health():
     return {"ok": True, "jobs": len(JOBS)}
