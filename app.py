@@ -1038,5 +1038,38 @@ janitor.last_drive = 0
 
 threading.Thread(target=janitor, daemon=True).start()
 
+_STATIC = os.path.join(os.path.dirname(__file__), "static")
+
+
+def _asset_version():
+    import hashlib
+    h = hashlib.md5()
+    for n in ("app.js", "style.css"):
+        with open(os.path.join(_STATIC, n), "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:10]
+
+
+_ASSET_V = _asset_version()
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+def index_page():
+    # la page pointe toujours vers la dernière version des fichiers (fini l'ancien code gardé en cache)
+    html = open(os.path.join(_STATIC, "index.html"), encoding="utf-8").read()
+    html = html.replace('href="style.css"', f'href="style.css?v={_ASSET_V}"')
+    html = html.replace('src="app.js"', f'src="app.js?v={_ASSET_V}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.middleware("http")
+async def no_stale_assets(request: Request, call_next):
+    resp = await call_next(request)
+    if request.url.path.endswith((".js", ".css", ".html")):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 app.mount("/", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static"), html=True),
           name="static")
